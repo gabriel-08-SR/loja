@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import Icone from '../components/Icone.astro';
+---
+<Base titulo="Vender ou trocar meu carro | Financie Fácil Automóveis" descricao="Mande os dados do seu carro ou moto e fale com a Financie Fácil sobre venda, troca ou consignação em Curitiba." semFlutuante>
+  <div class="largura pagina">
+    <div class="lado">
+      <div class="pagina-intro"><h1>Venda ou troque seu carro</h1><p>Preencha os dados e a mensagem abre pronta no WhatsApp da loja. Depois é só anexar as fotos na conversa.</p>
+        <h2>Fotos que ajudam na avaliação</h2>
+        <ul class="opcionais uma"><li>Frente, traseira e laterais</li><li>Painel ligado, mostrando a quilometragem</li><li>Bancos e interior</li><li>Riscos ou amassados, se tiver</li></ul>
+      </div>
+      <form class="painel" id="vender">
+        <div class="grupo" role="radiogroup" aria-labelledby="rotulo-quero"><span id="rotulo-quero">O que você quer fazer?</span>
+          <div class="opcoes"><label><input type="radio" name="quero" value="vender" checked /><span>Vender</span></label><label><input type="radio" name="quero" value="trocar" /><span>Trocar</span></label><label><input type="radio" name="quero" value="consignar" /><span>Consignar</span></label></div>
+        </div>
+        <label>Marca e modelo<input name="modelo" required placeholder="Ex.: Fiat Argo Drive 1.0" /></label>
+        <div class="par"><label>Ano<input name="ano" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Ex.: 2020" title="Digite o ano com 4 números" /></label><label>Quilometragem<input name="km" required inputmode="numeric" placeholder="Ex.: 85.000" /></label></div>
+        <label>Valor que você espera (opcional, R$)<input name="valor" inputmode="numeric" /></label>
+        <label>Seu nome<input name="nome" required autocomplete="name" /></label>
+        <button class="botao botao-laranja botao-grande"><Icone nome="whats" />Enviar pelo WhatsApp</button>
+      </form>
+    </div>
+  </div>
+</Base>
+<script>
+  import { abrirWhats } from '../lib/whatsapp';
+  import { mascarar } from '../lib/numero';
+  const form = document.querySelector<HTMLFormElement>('#vender')!;
+  form.addEventListener('input', (e) => {
+    const c = e.target as HTMLInputElement;
+    if (c.name === 'km' || c.name === 'valor') mascarar(c);
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
+    abrirWhats([`Olá! Meu nome é ${d.nome} e quero ${d.quero} meu veículo.`, '', `Veículo: ${d.modelo}`, `Ano: ${d.ano}`, `Quilometragem: ${d.km} km`, ...(d.valor ? [`Valor esperado: R$ ${d.valor}`] : [])].join('\n'));
+  });
+</script>

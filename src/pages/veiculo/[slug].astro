@@ -1,0 +1,129 @@
+---
+import Base from '../../layouts/Base.astro';
+import Card from '../../components/Card.astro';
+import Icone from '../../components/Icone.astro';
+import loja from '../../data/loja.json';
+import { estoque, foto, kmDe, linkDe, nomeDe, precoDe, slugDe, type Veiculo } from '../../lib/veiculos';
+import { whats } from '../../lib/whatsapp';
+
+export function getStaticPaths() {
+  return estoque.map((v) => ({ params: { slug: slugDe(v) }, props: { v } }));
+}
+const { v } = Astro.props as { v: Veiculo };
+const nome = nomeDe(v);
+const url = new URL(linkDe(v), Astro.site).href;
+const msg = whats(`Olá! Tenho interesse no veículo ${nome} ${v.anoModelo}${v.preco ? ` (${precoDe(v)})` : ''}. Ainda está disponível?\n${url}`);
+const ficha: [string, string][] = [
+  ['Ano', `${v.anoFabricacao}/${v.anoModelo}`],
+  ['Quilometragem', v.km === null ? 'Sob consulta' : kmDe(v)],
+  ...(v.cambio ? [['Câmbio', v.cambio] as [string, string]] : []),
+  ['Combustível', v.combustivel],
+  ['Cor', v.cor],
+];
+const outros = estoque.filter((o) => o.id !== v.id && o.tipo === v.tipo);
+const parecidos = (v.preco
+  ? outros.filter((o) => o.preco).sort((a, b) => Math.abs(a.preco! - v.preco!) - Math.abs(b.preco! - v.preco!))
+  : outros
+).slice(0, 4);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': v.tipo === 'moto' ? 'Motorcycle' : 'Car',
+  name: `${nome} ${v.anoModelo}`,
+  brand: v.marca,
+  model: v.modelo,
+  vehicleModelDate: String(v.anoModelo),
+  color: v.cor,
+  fuelType: v.combustivel,
+  image: v.fotos,
+  ...(v.km !== null && { mileageFromOdometer: { '@type': 'QuantitativeValue', value: v.km, unitCode: 'KMT' } }),
+  ...(v.preco && { offers: { '@type': 'Offer', price: v.preco, priceCurrency: 'BRL', url } }),
+};
+---
+<Base titulo={`${nome} ${v.anoModelo} | ${loja.nome}`} descricao={`${precoDe(v)}. ${v.anoFabricacao}/${v.anoModelo}, ${kmDe(v)}, ${v.cor.toLowerCase()}. Em Curitiba, com opção de financiamento.`} imagem={foto(v.fotos[0], 'B')} semFlutuante>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <div class="largura pagina ficha-pagina">
+    <a class="voltar" href="/estoque"><Icone nome="esquerda" tamanho={18} />Voltar ao estoque</a>
+    <div class="ficha">
+      <section class="galeria" aria-label={`Fotos: ${nome}`}>
+        <div class="galeria-quadro">
+          <div class="galeria-trilho" tabindex="0" role="group" aria-label="Fotos, use as setas para passar">
+            {v.fotos.map((f, i) => <div><img src={foto(f, 'B')} alt={`${nome}, foto ${i + 1} de ${v.fotos.length}`} loading={i ? 'lazy' : 'eager'} referrerpolicy="no-referrer" data-foto /></div>)}
+          </div>
+          <button type="button" class="seta seta-esq" aria-label="Foto anterior"><Icone nome="esquerda" /></button>
+          <button type="button" class="seta seta-dir" aria-label="Próxima foto"><Icone nome="direita" /></button>
+          <span class="galeria-conta"><span data-atual>1</span> de {v.fotos.length}</span>
+        </div>
+        <div class="miniaturas">
+          {v.fotos.map((f, i) => <button type="button" aria-label={`Ver foto ${i + 1}`} aria-current={i === 0 ? 'true' : undefined}><img src={foto(f, 'P')} alt="" loading="lazy" referrerpolicy="no-referrer" /></button>)}
+        </div>
+      </section>
+
+      <div class="compra">
+        <h1>{v.marca} {v.modelo} <span>{v.versao}</span></h1>
+        <p class="compra-dados">{v.anoFabricacao}/{v.anoModelo}<i></i>{kmDe(v)}</p>
+        <p class:list={['compra-preco', { consulte: !v.preco }]}>{precoDe(v)}</p>
+        <a class="botao botao-laranja botao-grande" href={msg} target="_blank" rel="noopener"><Icone nome="whats" />Tenho interesse</a>
+        <a class="botao botao-preto botao-grande" href={`/financiamento?veiculo=${v.id}`}>Simular financiamento</a>
+        <button type="button" class="link-botao" data-compartilhar data-titulo={`${nome} ${v.anoModelo}`}><Icone nome="compartilhar" tamanho={18} /><span>Compartilhar</span></button>
+        <div class="compra-loja">
+          <p><strong>Veja de perto</strong><br />{loja.endereco}, {loja.bairro}</p>
+          <a href={loja.mapa} target="_blank" rel="noopener">Como chegar</a>
+        </div>
+      </div>
+
+      <div class="detalhes">
+        <section><h2>Ficha do veículo</h2><dl class="dados">{ficha.map(([k, x]) => <div><dt>{k}</dt><dd>{x}</dd></div>)}</dl></section>
+        <section>
+          <h2>Opcionais</h2>
+          {v.opcionais.length ? <ul class="opcionais">{v.opcionais.map((o) => <li>{o}</li>)}</ul> : <p>Os opcionais deste veículo não foram listados. <a href={whats(`Olá! Quais são os opcionais do veículo ${nome} ${v.anoModelo}?\n${url}`)} target="_blank" rel="noopener">Pergunte para a loja</a>.</p>}
+        </section>
+      </div>
+    </div>
+    {parecidos.length > 0 && <section class="parecidos"><h2>Veja também</h2><div class="grade">{parecidos.map((o) => <Card v={o} />)}</div></section>}
+  </div>
+  <div class="barra-compra"><strong>{precoDe(v)}</strong><a class="botao botao-laranja" href={msg} target="_blank" rel="noopener"><Icone nome="whats" />Tenho interesse</a></div>
+</Base>
+
+<script>
+  const trilho = document.querySelector<HTMLElement>('.galeria-trilho')!;
+  const minis = [...document.querySelectorAll<HTMLButtonElement>('.miniaturas button')];
+  const conta = document.querySelector('[data-atual]')!;
+  let atual = 0;
+  const marcar = (i: number) => {
+    if (i === atual || !minis[i]) return;
+    minis[atual].removeAttribute('aria-current');
+    atual = i;
+    minis[i].setAttribute('aria-current', 'true');
+    const faixa = minis[i].parentElement!;
+    faixa.scrollTo({ left: minis[i].offsetLeft - faixa.clientWidth / 2 + 40 });
+    conta.textContent = String(i + 1);
+  };
+  const ir = (i: number) => {
+    const alvo = (i + minis.length) % minis.length;
+    trilho.scrollTo({ left: alvo * trilho.clientWidth, behavior: Math.abs(alvo - atual) > 1 ? 'instant' : 'smooth' });
+  };
+  trilho.addEventListener('scroll', () => marcar(Math.round(trilho.scrollLeft / trilho.clientWidth)), { passive: true });
+  document.querySelector('.seta-esq')!.addEventListener('click', () => ir(atual - 1));
+  document.querySelector('.seta-dir')!.addEventListener('click', () => ir(atual + 1));
+  minis.forEach((m, i) => m.addEventListener('click', () => ir(i)));
+  trilho.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    ir(atual + (e.key === 'ArrowRight' ? 1 : -1));
+  });
+
+  const comp = document.querySelector<HTMLButtonElement>('[data-compartilhar]')!;
+  comp.addEventListener('click', async () => {
+    const texto = comp.querySelector('span')!;
+    try {
+      if (navigator.share) await navigator.share({ title: comp.dataset.titulo, url: location.href });
+      else {
+        await navigator.clipboard.writeText(location.href);
+        texto.textContent = 'Link copiado';
+        setTimeout(() => (texto.textContent = 'Compartilhar'), 2500);
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') texto.textContent = 'Copie o link na barra do navegador';
+    }
+  });
+</script>

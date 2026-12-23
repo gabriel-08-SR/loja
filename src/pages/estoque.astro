@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+import Card from '../components/Card.astro';
+import Icone from '../components/Icone.astro';
+import { estoque, marcas } from '../lib/veiculos';
+import { whats } from '../lib/whatsapp';
+
+const anos = [...new Set(estoque.map((v) => v.anoModelo))].sort((a, b) => b - a);
+const precos = [30000, 45000, 55000, 65000, 80000];
+const kms = [30000, 60000, 100000, 150000];
+---
+<Base titulo="Estoque de seminovos em Curitiba | Financie Fácil Automóveis" descricao="Veja carros e motos seminovos à venda em Curitiba. Filtre por marca, preço, ano e quilometragem.">
+  <div class="largura pagina">
+    <h1>Estoque</h1>
+    <div class="estoque">
+      <aside>
+        <form id="filtros" aria-label="Filtros">
+          <div class="filtros-topo"><h2>Filtros</h2><button type="button" class="icone-botao" data-fechar aria-label="Fechar filtros"><Icone nome="fechar" /></button></div>
+          <fieldset><legend>Tipo</legend><div class="tipos">
+            <label><input type="radio" name="tipo" value="" checked /><span>Todos</span></label>
+            <label><input type="radio" name="tipo" value="carro" /><span>Carros</span></label>
+            <label><input type="radio" name="tipo" value="moto" /><span>Motos</span></label>
+          </div></fieldset>
+          <label>Marca<select name="marca"><option value="">Todas</option>{marcas.map((m) => <option>{m}</option>)}</select></label>
+          <label>Preço<select name="preco"><option value="">Qualquer valor</option>{precos.map((p) => <option value={p}>Até R$ {p / 1000} mil</option>)}</select></label>
+          <label>Ano<select name="ano"><option value="">Qualquer ano</option>{anos.map((a) => <option value={a}>{a} ou mais novo</option>)}</select></label>
+          <label>Quilometragem<select name="km"><option value="">Qualquer km</option>{kms.map((k) => <option value={k}>Até {k / 1000} mil km</option>)}</select></label>
+          <label>Câmbio<select name="cambio"><option value="">Todos</option><option>Manual</option><option>Automático</option></select></label>
+          <button type="button" class="link-botao" data-limpar>Limpar filtros</button>
+          <button type="button" class="botao botao-laranja so-celular" data-fechar data-ver>Ver veículos</button>
+        </form>
+      </aside>
+      <div>
+        <div class="barra">
+          <label class="barra-busca"><span class="oculto">Buscar por nome</span><input type="search" name="q" form="filtros" placeholder="Busque por modelo, ex.: Argo" autocomplete="off" /></label>
+          <button type="button" class="botao botao-linha so-celular" id="abrir-filtros"><Icone nome="filtro" />Filtros<b hidden></b></button>
+          <label class="barra-ordem"><span>Ordenar</span>
+            <select name="ordem" form="filtros"><option value="">Mais novos</option><option value="barato">Menor preço</option><option value="caro">Maior preço</option><option value="km">Menor km</option></select>
+          </label>
+        </div>
+        <p class="contagem" role="status">{estoque.length} veículos</p>
+        <div class="grade grade-3" id="lista">{estoque.map((v, i) => <Card v={v} prioridade={i < 3} />)}</div>
+        <div class="vazio" hidden>
+          <h2>Não achamos com esses filtros</h2>
+          <p>Tire algum filtro ou diga para a loja o que você procura.</p>
+          <button type="button" class="botao botao-preto" data-limpar>Limpar filtros</button>
+          <a class="botao botao-laranja" href={whats('Olá! Não encontrei no site o veículo que procuro. Podem me ajudar?')} target="_blank" rel="noopener"><Icone nome="whats" />Pedir pelo WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#filtros')!;
+  const lista = document.querySelector<HTMLElement>('#lista')!;
+  const cards = [...lista.querySelectorAll<HTMLElement>('[data-card]')];
+  const contagem = document.querySelector('.contagem')!;
+  const vazio = document.querySelector<HTMLElement>('.vazio')!;
+  const abrir = document.querySelector<HTMLButtonElement>('#abrir-filtros')!;
+  const selo = abrir.querySelector('b')!;
+  const ver = form.querySelector<HTMLButtonElement>('[data-ver]')!;
+  const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const filtros = ['tipo', 'marca', 'preco', 'ano', 'km', 'cambio'];
+  // Busca e ordem ficam fora do <form>, mas participam pelo atributo form="filtros".
+  const campos = [...filtros, 'q', 'ordem'];
+
+  function aplicar(gravar = true) {
+    const d = new FormData(form);
+    const f = Object.fromEntries(campos.map((c) => [c, String(d.get(c) ?? '').trim()]));
+    const termos = simples(f.q).split(/\s+/).filter(Boolean);
+    const ate = (valor: string | undefined, max: string) => !max || (!!valor && Number(valor) <= Number(max));
+    let total = 0;
+    for (const c of cards) {
+      const s = c.dataset;
+      const nome = simples(s.nome ?? '');
+      const ok = (!f.tipo || s.tipo === f.tipo) && (!f.marca || s.marca === f.marca) &&
+        ate(s.preco, f.preco) && ate(s.km, f.km) && (!f.ano || Number(s.ano) >= Number(f.ano)) &&
+        (!f.cambio || s.cambio === f.cambio) && termos.every((t) => nome.includes(t));
+      c.hidden = !ok;
+      if (ok) total++;
+    }
+    // Sem preço ou km informado vai para o fim da ordenação.
+    const n = (v: string | undefined, seVazio: number) => (v ? Number(v) : seVazio);
+    const ordens: Record<string, (a: DOMStringMap, b: DOMStringMap) => number> = {
+      '': (a, b) => Number(b.ano) - Number(a.ano),
+      barato: (a, b) => n(a.preco, 1e12) - n(b.preco, 1e12),
+      caro: (a, b) => n(b.preco, -1) - n(a.preco, -1),
+      km: (a, b) => n(a.km, 1e12) - n(b.km, 1e12),
+    };
+    const regra = ordens[f.ordem] ?? ordens[''];
+    lista.append(...[...cards].sort((a, b) => regra(a.dataset, b.dataset)));
+
+    const texto = `${total} ${total === 1 ? 'veículo' : 'veículos'}`;
+    contagem.textContent = texto;
+    ver.textContent = `Ver ${texto}`;
+    vazio.hidden = total > 0;
+    const ativos = filtros.filter((c) => f[c]).length;
+    selo.hidden = !ativos;
+    selo.textContent = String(ativos);
+    if (gravar) {
+      const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+      history.replaceState(null, '', p ? `?${p}` : location.pathname);
+    }
+  }
+
+  function lerEndereco() {
+    const p = new URLSearchParams(location.search);
+    for (const c of campos) {
+      const campo = form.elements.namedItem(c) as HTMLSelectElement | RadioNodeList;
+      const valor = p.get(c) ?? '';
+      // Valor da URL que não existe na lista volta para "todos".
+      if (campo instanceof HTMLSelectElement && ![...campo.options].some((o) => o.value === valor)) campo.value = '';
+      else campo.value = valor;
+    }
+    aplicar(false);
+  }
+
+  const painel = (aberto: boolean) => {
+    document.body.classList.toggle('filtros-abertos', aberto);
+    if (aberto) form.querySelector<HTMLButtonElement>('[data-fechar]')!.focus();
+    else abrir.focus({ preventScroll: true });
+  };
+  abrir.addEventListener('click', () => painel(true));
+  form.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => painel(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('filtros-abertos')) painel(false); });
+  document.querySelectorAll('[data-limpar]').forEach((b) => b.addEventListener('click', () => { form.reset(); aplicar(); }));
+  form.addEventListener('submit', (e) => { e.preventDefault(); aplicar(); });
+  form.addEventListener('change', () => aplicar());
+  for (const nome of ['q', 'ordem']) (form.elements.namedItem(nome) as HTMLElement).addEventListener('input', () => aplicar());
+  lerEndereco();
+</script>

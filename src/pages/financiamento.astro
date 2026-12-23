@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import Icone from '../components/Icone.astro';
+import loja from '../data/loja.json';
+import { estoque, nomeDe, precoDe } from '../lib/veiculos';
+const ordenado = [...estoque].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b)) || b.anoModelo - a.anoModelo);
+---
+<Base titulo="Simular financiamento | Financie Fácil Automóveis" descricao="Escolha o veículo, informe a entrada e o prazo e peça a proposta de financiamento pelo WhatsApp." semFlutuante>
+  <div class="largura pagina">
+    <div class="pagina-intro"><h1>Simule seu financiamento</h1><p>São três respostas rápidas. A loja calcula as parcelas e envia a proposta pelo WhatsApp.</p></div>
+    <form class="simulador" id="simulador">
+      <div class="etapas">
+        <fieldset><legend>1. Qual veículo?</legend>
+          <label>Veículo<select name="veiculo"><option value="">Ainda não escolhi</option>{ordenado.map((v) => <option value={v.id}>{nomeDe(v)} {v.anoModelo}, {precoDe(v)}</option>)}</select></label>
+          <label data-valor>Quanto custa o carro que você quer? (R$)<input name="valor" inputmode="numeric" placeholder="Ex.: 50.000" autocomplete="off" /></label>
+        </fieldset>
+        <fieldset><legend>2. Entrada e prazo</legend>
+          <label>Entrada em dinheiro (R$)<input name="entrada" inputmode="numeric" placeholder="Ex.: 10.000" autocomplete="off" aria-describedby="erro-entrada" /></label>
+          <p class="erro" id="erro-entrada" role="alert" hidden></p>
+          <label class="marcar"><input type="checkbox" name="troca" /><span>Tenho um veículo para dar na troca</span></label>
+          <label data-troca hidden>Qual veículo você tem?<input name="usado" placeholder="Ex.: Gol 2015, 90 mil km" /></label>
+          <div class="grupo" role="radiogroup" aria-labelledby="rotulo-prazo"><span id="rotulo-prazo">Em quantas vezes?</span>
+            <div class="opcoes">{loja.prazos.map((p) => <label><input type="radio" name="prazo" value={p} checked={p === 48} /><span>{p}x</span></label>)}</div>
+          </div>
+        </fieldset>
+        <fieldset><legend>3. Quem é você?</legend>
+          <label>Seu nome<input name="nome" autocomplete="name" required /></label>
+        </fieldset>
+      </div>
+      <aside class="resumo" aria-label="Resumo do pedido">
+        <h2>Resumo</h2>
+        <dl><div><dt>Veículo</dt><dd data-r="veiculo"></dd></div><div><dt>Valor</dt><dd data-r="valor"></dd></div><div><dt>Entrada</dt><dd data-r="entrada"></dd></div><div><dt>Prazo</dt><dd data-r="prazo"></dd></div></dl>
+        <p class="resumo-total"><span data-r="rotulo">A financiar</span><strong data-r="total" aria-live="polite"></strong></p>
+        <button class="botao botao-laranja botao-grande"><Icone nome="whats" />Pedir proposta</button>
+        <p class="nota" data-r="nota"></p>
+      </aside>
+    </form>
+  </div>
+</Base>
+
+<script>
+  import loja from '../data/loja.json';
+  import { estoque, nomeDe, reais } from '../lib/veiculos';
+  import { abrirWhats } from '../lib/whatsapp';
+  import { numero, mascarar } from '../lib/numero';
+
+  const form = document.querySelector<HTMLFormElement>('#simulador')!;
+  const campo = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+  const r = (n: string) => form.querySelector<HTMLElement>(`[data-r="${n}"]`)!;
+  const erro = form.querySelector<HTMLElement>('#erro-entrada')!;
+  const taxa = loja.taxaJurosMensal as number | null;
+
+  const pedido = new URLSearchParams(location.search).get('veiculo');
+  if (estoque.some((v) => String(v.id) === pedido)) campo('veiculo').value = pedido!;
+
+  function ler() {
+    const v = estoque.find((x) => String(x.id) === campo('veiculo').value);
+    const valor = v ? v.preco : numero(campo('valor').value) || null;
+    const entrada = numero(campo('entrada').value);
+    const prazo = Number(new FormData(form).get('prazo'));
+    return { v, valor, entrada, prazo, troca: campo('troca').checked, usado: campo('usado').value.trim(), demais: valor !== null && entrada >= valor };
+  }
+
+  function atualizar() {
+    const s = ler();
+    form.querySelector<HTMLElement>('[data-valor]')!.hidden = !!s.v;
+    form.querySelector<HTMLElement>('[data-troca]')!.hidden = !s.troca;
+    r('veiculo').textContent = s.v ? `${nomeDe(s.v)} ${s.v.anoModelo}` : 'A escolher';
+    r('valor').textContent = s.valor ? reais(s.valor) : 'A consultar';
+    r('entrada').textContent = [s.entrada ? reais(s.entrada) : '', s.troca ? 'usado na troca' : ''].filter(Boolean).join(' + ') || 'Sem entrada';
+    r('prazo').textContent = `${s.prazo}x`;
+    erro.hidden = !s.demais;
+    erro.textContent = s.demais ? 'A entrada precisa ser menor que o valor do veículo.' : '';
+    campo('entrada').setAttribute('aria-invalid', String(s.demais));
+    const saldo = s.valor && !s.demais ? s.valor - s.entrada : null;
+    if (saldo && taxa && !s.troca) {
+      const i = taxa / 100;
+      r('rotulo').textContent = 'Parcela estimada';
+      r('total').textContent = `${s.prazo}x de ${reais((saldo * i) / (1 - (1 + i) ** -s.prazo))}`;
+      r('nota').textContent = `Estimativa com juros de ${taxa.toLocaleString('pt-BR')}% ao mês. O valor final depende da análise de crédito.`;
+    } else {
+      r('rotulo').textContent = s.troca ? 'A financiar, menos o valor do seu usado' : 'A financiar, sem contar os juros';
+      r('total').textContent = saldo ? reais(saldo) : 'A consultar';
+      r('nota').textContent = 'A loja informa as parcelas depois da análise de crédito. O pedido só é enviado quando você confirmar no WhatsApp.';
+    }
+  }
+
+  form.addEventListener('input', (e) => {
+    const alvo = e.target as HTMLInputElement;
+    if (alvo.name === 'valor' || alvo.name === 'entrada') mascarar(alvo);
+    atualizar();
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const s = ler();
+    if (s.demais) return campo('entrada').focus();
+    abrirWhats([
+      `Olá! Meu nome é ${campo('nome').value.trim()} e quero uma proposta de financiamento.`, '',
+      `Veículo: ${s.v ? `${nomeDe(s.v)} ${s.v.anoModelo} (cód. ${s.v.id})` : 'ainda não escolhi'}`,
+      `Valor: ${s.valor ? reais(s.valor) : 'a consultar'}`,
+      `Entrada: ${s.entrada ? reais(s.entrada) : 'sem entrada em dinheiro'}`,
+      ...(s.troca ? [`Usado na troca: ${s.usado || 'sim'}`] : []),
+      `Prazo: ${s.prazo}x`,
+    ].join('\n'));
+  });
+  window.addEventListener('pageshow', atualizar);
+  atualizar();
+</script>

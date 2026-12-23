@@ -1,0 +1,119 @@
+---
+import Base from '../layouts/Base.astro';
+import Card from '../components/Card.astro';
+import loja from '../data/loja.json';
+import { estoque, foto, linkDe, marcas, nomeDe, precoDe } from '../lib/veiculos';
+
+const capa = estoque.find((v) => v.modelo === 'Spin') ?? estoque[0];
+const destaques = estoque.filter((v) => v.destaque).slice(0, 8);
+const faixas = [30000, 45000, 55000, 65000, 80000];
+const atalhos = [
+  { nome: 'Carros até R$ 45 mil', href: '/estoque?tipo=carro&preco=45000', tem: estoque.some((v) => v.tipo === 'carro' && v.preco && v.preco <= 45000) },
+  { nome: 'Automáticos', href: '/estoque?cambio=Automático', tem: estoque.some((v) => v.cambio === 'Automático') },
+  { nome: 'Até 60 mil km', href: '/estoque?km=60000', tem: estoque.some((v) => v.km !== null && v.km <= 60000) },
+  { nome: 'Motos', href: '/estoque?tipo=moto', tem: estoque.some((v) => v.tipo === 'moto') },
+].filter((a) => a.tem);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AutoDealer',
+  name: loja.nome,
+  slogan: loja.lema,
+  url: loja.site,
+  telephone: `+${loja.whatsapp}`,
+  email: loja.email,
+  address: { '@type': 'PostalAddress', streetAddress: loja.endereco, addressLocality: 'Curitiba', addressRegion: 'PR', addressCountry: 'BR' },
+};
+---
+<Base titulo="Financie Fácil Automóveis | Seminovos em Curitiba" descricao="Carros e motos seminovos em Curitiba, com financiamento facilitado e seu usado na troca. Só anda a pé quem quer." imagem={foto(capa.fotos[0], 'B')}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+
+  <section class="capa">
+    <div class="capa-texto">
+      <h1><span>Só anda</span> <span>a pé</span> <span>quem quer</span></h1>
+      <p>Carros e motos seminovos em Curitiba, com financiamento facilitado e seu usado na troca.</p>
+    </div>
+    <a class="capa-foto" href={linkDe(capa)}>
+      <img src={foto(capa.fotos[0], 'B')} alt={`${nomeDe(capa)} na loja`} fetchpriority="high" referrerpolicy="no-referrer" data-foto />
+      <span class="capa-legenda"><strong>{capa.marca} {capa.modelo} {capa.anoModelo}</strong>{precoDe(capa)}</span>
+    </a>
+  </section>
+
+  <div class="largura">
+    <form class="busca" action="/estoque" id="busca">
+      <h2>O que você procura?</h2>
+      <label>Tipo
+        <select name="tipo"><option value="">Carros e motos</option><option value="carro">Carros</option><option value="moto">Motos</option></select>
+      </label>
+      <label>Marca
+        <select name="marca"><option value="">Todas</option>{marcas.map((m) => <option>{m}</option>)}</select>
+      </label>
+      <label>Quanto quer gastar
+        <select name="preco"><option value="">Qualquer valor</option>{faixas.map((f) => <option value={f}>Até R$ {f / 1000} mil</option>)}</select>
+      </label>
+      <button class="botao botao-laranja">Ver veículos</button>
+    </form>
+  </div>
+
+  <section class="largura secao">
+    <div class="secao-topo">
+      <h2>Destaques da loja</h2>
+      <div class="atalhos">{atalhos.map((a) => <a href={a.href}>{a.nome}</a>)}</div>
+    </div>
+    <div class="grade">{destaques.map((v) => <Card v={v} />)}</div>
+    <p class="centro"><a class="botao botao-preto" href="/estoque">Ver estoque completo</a></p>
+  </section>
+
+  <section class="faixa-preta">
+    <div class="largura passos">
+      <div class="passos-intro">
+        <h2>Financiar é simples</h2>
+        <p>Conte o que você precisa em um minuto e receba a resposta da loja pelo WhatsApp.</p>
+        <a class="botao botao-laranja" href="/financiamento">Simular financiamento</a>
+      </div>
+      <ol>
+        <li><h3>Escolha o veículo</h3><p>No estoque ou já na página de financiamento.</p></li>
+        <li><h3>Diga a entrada e o prazo</h3><p>Dinheiro, seu usado na troca ou os dois.</p></li>
+        <li><h3>Receba a proposta</h3><p>A equipe confirma as parcelas depois da análise de crédito.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="largura secao dupla">
+    <div class="bloco-vender">
+      <h2>Quer vender ou trocar o seu?</h2>
+      <p>Mande os dados do carro e fale com a loja sobre a avaliação.</p>
+      <a class="botao botao-preto" href="/vender">Avaliar meu carro</a>
+    </div>
+    <div class="bloco-visita">
+      <h2>Venha tomar um café</h2>
+      <p>Veja os carros de perto com calma. Tem café fresco e espaço kids para as crianças brincarem enquanto você escolhe.</p>
+      <p><strong>{loja.endereco}</strong><br />{loja.bairro}</p>
+      <a class="botao botao-linha" href={loja.mapa} target="_blank" rel="noopener">Como chegar</a>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // Mostra quantos veículos a busca vai encontrar e evita levar a uma lista vazia.
+  import { estoque } from '../lib/veiculos';
+  const form = document.querySelector<HTMLFormElement>('#busca')!;
+  const botao = form.querySelector('button')!;
+  const contar = () => {
+    const d = new FormData(form);
+    const n = estoque.filter((v) =>
+      (!d.get('tipo') || v.tipo === d.get('tipo')) &&
+      (!d.get('marca') || v.marca === d.get('marca')) &&
+      (!d.get('preco') || (v.preco !== null && v.preco <= Number(d.get('preco'))))).length;
+    botao.textContent = n ? `Ver ${n} ${n === 1 ? 'veículo' : 'veículos'}` : 'Nenhum encontrado';
+    botao.disabled = n === 0;
+  };
+  form.addEventListener('change', contar);
+  // Campos vazios ficam fora do endereço da busca.
+  form.addEventListener('submit', () => {
+    form.querySelectorAll('select').forEach((s) => { if (!s.value) s.disabled = true; });
+  });
+  window.addEventListener('pageshow', () => {
+    form.querySelectorAll('select').forEach((s) => (s.disabled = false));
+    contar();
+  });
+</script>

@@ -1,0 +1,25 @@
+---
+import { foto, kmDe, linkDe, nomeDe, precoDe, type Veiculo } from '../lib/veiculos';
+interface Props { v: Veiculo; prioridade?: boolean }
+const { v, prioridade = false } = Astro.props;
+---
+<article
+  class="card"
+  data-card
+  data-nome={`${nomeDe(v)} ${v.cor} ${v.anoModelo}`}
+  data-tipo={v.tipo}
+  data-marca={v.marca}
+  data-preco={v.preco ?? ''}
+  data-ano={v.anoModelo}
+  data-km={v.km ?? ''}
+  data-cambio={v.cambio ?? ''}
+>
+  <div class="card-foto">
+    <img src={foto(v.fotos[0], 'M')} alt={`${nomeDe(v)} ${v.cor.toLowerCase()}`} width="440" height="366" loading={prioridade ? 'eager' : 'lazy'} referrerpolicy="no-referrer" data-foto />
+  </div>
+  <div class="card-corpo">
+    <h3><a href={linkDe(v)}>{v.marca} {v.modelo} <span>{v.versao}</span></a></h3>
+    <p class="card-dados">{v.anoFabricacao}/{v.anoModelo}<i></i>{kmDe(v)}{v.cambio && <span class="card-cambio"><i></i>{v.cambio}</span>}</p>
+    <p class:list={['card-preco', { consulte: !v.preco }]}>{precoDe(v)}</p>
+  </div>
+</article>
