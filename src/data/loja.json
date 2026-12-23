@@ -1,0 +1,19 @@
+{
+  "nome": "Financie Fácil Automóveis",
+  "lema": "Só anda a pé quem quer",
+  "site": "https://financiefacilautomoveis.com.br",
+  "whatsapp": "5541985335420",
+  "telefone": "(41) 98533-5420",
+  "email": "atendimentofinanciefacil@gmail.com",
+  "endereco": "Av. Paraná, 2763",
+  "bairro": "Bacacheri, Curitiba/PR",
+  "mapa": "https://www.google.com/maps/search/?api=1&query=Financie+F%C3%A1cil+Autom%C3%B3veis+Av.+Paran%C3%A1+2763+Curitiba",
+  "mapaEmbed": "https://www.google.com/maps?q=-25.3911473,-49.2387031&z=16&hl=pt-BR&output=embed",
+  "horarios": [
+    { "dia": "Segunda a sexta", "hora": "8h às 18h" },
+    { "dia": "Sábado", "hora": "8h às 16h" },
+    { "dia": "Domingo", "hora": "Fechado" }
+  ],
+  "prazos": [12, 24, 36, 48, 60],
+  "taxaJurosMensal": null
+}

@@ -1,0 +1,117 @@
+---
+import '@fontsource-variable/sofia-sans';
+import '@fontsource-variable/sofia-sans-extra-condensed';
+import '../styles/global.css';
+import loja from '../data/loja.json';
+import Logo from '../components/Logo.astro';
+import Icone from '../components/Icone.astro';
+import { whats } from '../lib/whatsapp';
+
+interface Props { titulo: string; descricao: string; imagem?: string; semFlutuante?: boolean }
+const { titulo, descricao, imagem, semFlutuante = false } = Astro.props;
+const rota = Astro.url.pathname.replace(/\/$/, '') || '/';
+const menu = [
+  ['/estoque', 'Estoque'],
+  ['/financiamento', 'Financiamento'],
+  ['/vender', 'Vender meu carro'],
+  ['/empresa', 'A loja'],
+  ['/contato', 'Contato'],
+];
+const ola = whats('Olá! Vim pelo site e gostaria de informações.');
+const atual = (href: string) => (rota === href || (href === '/estoque' && rota.startsWith('/veiculo')) ? 'page' : undefined);
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descricao} />
+    <meta name="theme-color" content="#17130f" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(rota, Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content={loja.nome} />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descricao} />
+    <meta property="og:url" content={new URL(rota, Astro.site)} />
+    {imagem && <meta property="og:image" content={new URL(imagem, Astro.site)} />}
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+    <header class="topo">
+      <div class="largura topo-linha">
+        <a href="/" aria-label={`${loja.nome}, página inicial`}><Logo /></a>
+        <button class="menu-botao" type="button" aria-expanded="false" aria-controls="menu"><Icone nome="menu" tamanho={26} /><span>Menu</span></button>
+        <nav id="menu" aria-label="Principal">
+          {menu.map(([href, nome]) => <a href={href} aria-current={atual(href)}>{nome}</a>)}
+          <a class="botao botao-laranja" href={ola} target="_blank" rel="noopener"><Icone nome="whats" tamanho={20} />WhatsApp</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo"><slot /></main>
+
+    <footer class="rodape">
+      <div class="largura rodape-grade">
+        <div>
+          <Logo />
+          <p class="rodape-lema">{loja.lema}</p>
+        </div>
+        <address>
+          <h2>Onde estamos</h2>
+          <p>{loja.endereco}<br />{loja.bairro}</p>
+          <a href={loja.mapa} target="_blank" rel="noopener">Como chegar</a>
+        </address>
+        <div>
+          <h2>Horário</h2>
+          <dl class="horarios">{loja.horarios.map((h) => <div><dt>{h.dia}</dt><dd>{h.hora}</dd></div>)}</dl>
+        </div>
+        <div>
+          <h2>Fale com a gente</h2>
+          <a href={`tel:+${loja.whatsapp}`}>{loja.telefone}</a>
+          <a class="email" href={`mailto:${loja.email}`}>{loja.email}</a>
+        </div>
+      </div>
+      <p class="largura rodape-nota">Preços, quilometragem e disponibilidade podem mudar. Confirme com a loja antes da visita. Financiamento sujeito a análise de crédito.</p>
+    </footer>
+
+    {!semFlutuante && <a class="flutuante" href={ola} target="_blank" rel="noopener" aria-label="Chamar no WhatsApp"><Icone nome="whats" tamanho={30} /></a>}
+
+    <script>
+      const botao = document.querySelector<HTMLButtonElement>('.menu-botao')!;
+      const fechar = () => {
+        botao.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('menu-aberto');
+      };
+      botao.addEventListener('click', () => {
+        const abrir = botao.getAttribute('aria-expanded') !== 'true';
+        botao.setAttribute('aria-expanded', String(abrir));
+        document.body.classList.toggle('menu-aberto', abrir);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.body.classList.contains('menu-aberto')) { fechar(); botao.focus(); }
+      });
+      matchMedia('(min-width: 961px)').addEventListener('change', fechar);
+
+      // Na página inicial o botão flutuante só aparece depois da busca, para não cobrir os campos.
+      const flutuante = document.querySelector('.flutuante');
+      const busca = document.querySelector('.busca');
+      if (flutuante && busca) {
+        new IntersectionObserver(([e]) => flutuante.classList.toggle('esperar', e.isIntersecting || e.boundingClientRect.top > 0)).observe(busca);
+      }
+
+      // Foto que não carregou vira um aviso discreto em vez de imagem quebrada.
+      const falhou = (img: HTMLImageElement) => {
+        img.hidden = true;
+        img.parentElement?.classList.add('sem-foto');
+      };
+      document.querySelectorAll<HTMLImageElement>('img[data-foto]').forEach((img) => {
+        if (img.complete && img.naturalWidth === 0 && img.loading !== 'lazy') falhou(img);
+        else img.addEventListener('error', () => falhou(img), { once: true });
+      });
+    </script>
+  </body>
+</html>

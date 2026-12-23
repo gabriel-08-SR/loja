@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+import Icone from '../components/Icone.astro';
+import loja from '../data/loja.json';
+import { whats } from '../lib/whatsapp';
+---
+<Base titulo="Contato e endereço | Financie Fácil Automóveis" descricao="Fale com a Financie Fácil pelo WhatsApp ou visite a loja na Av. Paraná, 2763, em Curitiba." semFlutuante>
+  <div class="largura pagina">
+    <h1>Fale com a loja</h1>
+    <div class="lado contato">
+      <div>
+        <a class="botao botao-laranja botao-grande" href={whats('Olá! Vim pelo site e gostaria de informações.')} target="_blank" rel="noopener"><Icone nome="whats" />Chamar no WhatsApp</a>
+        <h2>Telefone</h2><p><a href={`tel:+${loja.whatsapp}`}>{loja.telefone}</a></p>
+        <h2>E-mail</h2><p><a class="email" href={`mailto:${loja.email}`}>{loja.email}</a></p>
+        <h2>Horário</h2><dl class="horarios">{loja.horarios.map((h) => <div><dt>{h.dia}</dt><dd>{h.hora}</dd></div>)}</dl>
+        <h2>Endereço</h2><p>{loja.endereco}<br />{loja.bairro}</p>
+        <a class="botao botao-preto" href={loja.mapa} target="_blank" rel="noopener">Como chegar</a>
+      </div>
+      <iframe class="mapa" src={loja.mapaEmbed} title="Mapa com a localização da loja" loading="lazy"></iframe>
+    </div>
+  </div>
+</Base>
